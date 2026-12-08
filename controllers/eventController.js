@@ -1,4 +1,5 @@
 const pool = require("../config/db");
+const { ensureEventCooperationSchema } = require("./cooperationController");
 
 // ---------- Helpers ----------
 
@@ -62,6 +63,7 @@ const resolveImageUrl = async (url) => {
 // GET semua event (mendukung query filter: city, search, genre, status)
 const getAllEvents = async (req, res) => {
   try {
+    await ensureEventCooperationSchema();
     const { city, genre, search, status } = req.query;
 
     let query = `
@@ -167,6 +169,7 @@ const getEventById = async (req, res) => {
 // CREATE event
 const createEvent = async (req, res) => {
   try {
+    await ensureEventCooperationSchema();
     const {
       organizer_id,
       name,
@@ -177,6 +180,7 @@ const createEvent = async (req, res) => {
       capacity,
       event_date,
       event_time,
+      genre,
       status
     } = req.body;
 
@@ -219,10 +223,11 @@ const createEvent = async (req, res) => {
         capacity,
         event_date,
         event_time,
+        genre,
         status
       )
       VALUES
-      ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+      ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
       RETURNING *
       `,
       [
@@ -235,6 +240,7 @@ const createEvent = async (req, res) => {
         capacityInt,
         event_date || null,
         event_time || null,
+        genre || null,
         status || "draft"
       ]
     );
@@ -256,6 +262,7 @@ const createEvent = async (req, res) => {
 // UPDATE event
 const updateEvent = async (req, res) => {
   try {
+    await ensureEventCooperationSchema();
     const { id } = req.params;
 
     const {
@@ -268,6 +275,7 @@ const updateEvent = async (req, res) => {
       capacity,
       event_date,
       event_time,
+      genre,
       status
     } = req.body;
 
@@ -303,9 +311,10 @@ const updateEvent = async (req, res) => {
         capacity = COALESCE($7, capacity),
         event_date = COALESCE($8, event_date),
         event_time = COALESCE($9, event_time),
-        status = COALESCE($10, status),
+        genre = COALESCE($10, genre),
+        status = COALESCE($11, status),
         updated_at = now()
-      WHERE id = $11
+      WHERE id = $12
       RETURNING *
       `,
       [
@@ -318,6 +327,7 @@ const updateEvent = async (req, res) => {
         capacityInt,
         emptyToNull(event_date),
         emptyToNull(event_time),
+        emptyToNull(genre),
         emptyToNull(status),
         id
       ]

@@ -36,6 +36,7 @@ const notificationRoutes = require("./routes/notificationRoutes");
 const orderRoutes = require("./routes/orderRoutes");
 const organizerRoutes = require("./routes/organizerRoutes");
 const packageRoutes = require("./routes/packageRoutes");
+const cooperationRoutes = require("./routes/cooperationRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const staffRoutes = require("./routes/staffRoutes");
 const ticketRoutes = require("./routes/ticketRoutes");
@@ -75,6 +76,9 @@ app.use("/api/organizers", organizerRoutes);
 
 // Cooperation Package
 app.use("/api/packages", packageRoutes);
+
+// Cooperation Event Submission & Payment
+app.use("/api/cooperation", cooperationRoutes);
 
 // Payment
 app.use("/api/payments", paymentRoutes);

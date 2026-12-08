@@ -199,6 +199,46 @@ const handleMidtransNotification = async (req, res) => {
     );
 
     if (orderRes.rows.length === 0) {
+      // Cek apakah notifikasi berasal dari pembayaran paket kerja sama event (COOP-...)
+      const coopRes = await client.query(
+        `SELECT * FROM events WHERE cooperation_invoice_code = $1 FOR UPDATE`,
+        [order_id]
+      );
+
+      if (coopRes.rows.length > 0) {
+        const coopEvent = coopRes.rows[0];
+        const coopPaid =
+          (transaction_status === "capture" && (fraud_status === "accept" || !fraud_status)) ||
+          transaction_status === "settlement";
+        const coopFailed = ["cancel", "deny", "expire"].includes(transaction_status);
+
+        if (coopPaid) {
+          await client.query(
+            `UPDATE events
+             SET cooperation_payment_status = 'paid',
+                 cooperation_paid_at = NOW(),
+                 cooperation_midtrans_id = $1,
+                 updated_at = NOW()
+             WHERE id = $2`,
+            [transaction_id || null, coopEvent.id]
+          );
+        } else if (coopFailed) {
+          await client.query(
+            `UPDATE events
+             SET cooperation_payment_status = 'failed',
+                 updated_at = NOW()
+             WHERE id = $1`,
+            [coopEvent.id]
+          );
+        }
+
+        await client.query("COMMIT");
+        return res.status(200).json({
+          success: true,
+          message: `Cooperation notification processed successfully for ${order_id}`,
+        });
+      }
+
       await client.query("ROLLBACK");
       return res.status(404).json({ success: false, message: "Order tidak ditemukan" });
     }
