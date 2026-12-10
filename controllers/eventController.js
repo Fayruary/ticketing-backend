@@ -103,8 +103,8 @@ const getAllEvents = async (req, res) => {
     }
 
     if (genre && genre !== "Semua") {
-      query += ` AND LOWER(e.description) LIKE LOWER($${paramIndex})`;
-      params.push(`%${genre}%`);
+      query += ` AND (LOWER(COALESCE(e.genre, '')) LIKE LOWER($${paramIndex}) OR LOWER(COALESCE(e.description, '')) LIKE LOWER($${paramIndex}))`;
+      params.push(`%${genre.trim()}%`);
       paramIndex++;
     }
 

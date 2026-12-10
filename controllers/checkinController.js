@@ -25,7 +25,7 @@ const checkinTicket = async (req, res) => {
 
   try {
     const staffId = req.user.id;
-    const { ticket_code } = req.body;
+    const { ticket_code, event_id } = req.body;
 
     const cleanCode = extractCleanTicketCode(ticket_code);
 
@@ -118,6 +118,14 @@ const checkinTicket = async (req, res) => {
       return res.status(400).json({
         success: false,
         message: "Data event untuk tiket ini tidak valid",
+      });
+    }
+
+    if (event_id && String(ticket.event_id) !== String(event_id)) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({
+        success: false,
+        message: `Tiket ini terdaftar untuk event "${ticket.event_name}", bukan event yang sedang dipilih.`,
       });
     }
 

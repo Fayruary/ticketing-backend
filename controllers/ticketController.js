@@ -220,6 +220,7 @@ const extractCleanTicketCode = (input) => {
 const getTicketByCode = async (req, res) => {
   try {
     const { code } = req.params;
+    const { eventId } = req.query;
     const cleanCode = extractCleanTicketCode(code);
 
     if (!cleanCode) {
@@ -276,6 +277,13 @@ const getTicketByCode = async (req, res) => {
     }
 
     const row = result.rows[0];
+    if (eventId && row.event_id && String(row.event_id) !== String(eventId)) {
+      return res.status(400).json({
+        success: false,
+        message: `QR / Kode tiket "${cleanCode}" milik event "${row.event_name}", bukan event yang sedang Anda kelola.`,
+      });
+    }
+
     const isValid = row.status === "active";
 
     let statusLabel = "Tidak Valid";
@@ -348,4 +356,4 @@ module.exports = {
   deleteTicketCategory,
   getMyTickets,
   getTicketByCode
-};
+};
