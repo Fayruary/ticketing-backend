@@ -192,7 +192,65 @@ const handleMidtransNotification = async (req, res) => {
 
     await client.query("BEGIN");
 
-    // Cari order berdasarkan invoice_code atau id
+    // Routing khusus untuk invoice pembayaran paket kerja sama EO (prefix PTR-INV-)
+    if (String(order_id).startsWith("PTR-INV-")) {
+      const subRes = await client.query(
+        `SELECT * FROM partnership_submissions WHERE invoice_code = $1 FOR UPDATE`,
+        [order_id]
+      );
+
+      if (subRes.rows.length === 0) {
+        await client.query("ROLLBACK");
+        return res.status(404).json({
+          success: false,
+          message: "Tagihan kerja sama tidak ditemukan",
+        });
+      }
+
+      const submission = subRes.rows[0];
+      const isPartnerSuccess =
+        (transaction_status === "capture" &&
+          (fraud_status === "accept" || !fraud_status)) ||
+        transaction_status === "settlement";
+      const isPartnerFailed = ["cancel", "deny", "expire"].includes(
+        transaction_status
+      );
+
+      if (isPartnerSuccess) {
+        const { settlePartnershipPayment } = require("./partnershipController");
+        await settlePartnershipPayment(client, submission, {
+          paymentMethod: payment_type || "midtrans",
+          transactionId: transaction_id || order_id,
+        });
+      } else if (isPartnerFailed && submission.payment_status !== "paid") {
+        const nextStatus = transaction_status === "expire" ? "expired" : "failed";
+        await client.query(
+          `UPDATE partnership_submissions SET payment_status = $1 WHERE id = $2`,
+          [nextStatus, submission.id]
+        );
+        await client.query(
+          `
+          INSERT INTO partnership_logs (
+            submission_id, actor_id, actor_role, action, from_status, to_status, note
+          )
+          VALUES ($1, $2, 'user', 'payment_failed', 'approved', 'approved', $3)
+          `,
+          [
+            submission.id,
+            submission.user_id,
+            `Pembayaran ${order_id} berstatus ${transaction_status}.`,
+          ]
+        );
+      }
+
+      await client.query("COMMIT");
+      return res.status(200).json({
+        success: true,
+        message: `Partnership notification processed for ${order_id}`,
+      });
+    }
+
+    // Cari order tiket berdasarkan invoice_code atau id
     const orderRes = await client.query(
       `SELECT * FROM orders WHERE invoice_code = $1 OR id::text = $1 FOR UPDATE`,
       [order_id]

@@ -13,6 +13,15 @@ const toIntOrNull = (v) => {
 // "" / undefined -> null (biar COALESCE di UPDATE tidak menimpa data lama dengan string kosong)
 const emptyToNull = (v) => (v === "" || v === undefined ? null : v);
 
+const isUUID = (str) =>
+  /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(str || "").trim());
+
+const toUuidOrInvalid = (v) => {
+  if (v === "" || v === undefined || v === null) return null;
+  const trimmed = String(v).trim();
+  return isUUID(trimmed) ? trimmed : false;
+};
+
 // Ekstrak direct image URL jika user memasukkan link artikel / halaman web HTML (misal link berita atau blog)
 const resolveImageUrl = async (url) => {
   if (!url || typeof url !== "string") return url;
@@ -192,7 +201,7 @@ const createEvent = async (req, res) => {
     }
 
     const capacityInt = toIntOrNull(capacity);
-    const organizerInt = toIntOrNull(organizer_id);
+    const organizerUuid = toUuidOrInvalid(organizer_id);
 
     if (Number.isNaN(capacityInt) || (capacityInt !== null && capacityInt < 0)) {
       return res.status(400).json({
@@ -201,7 +210,7 @@ const createEvent = async (req, res) => {
       });
     }
 
-    if (Number.isNaN(organizerInt)) {
+    if (organizerUuid === false) {
       return res.status(400).json({
         success: false,
         message: "Organizer tidak valid"
@@ -231,7 +240,7 @@ const createEvent = async (req, res) => {
       RETURNING *
       `,
       [
-        organizerInt,
+        organizerUuid,
         name,
         description || null,
         resolvedPoster,
@@ -280,7 +289,7 @@ const updateEvent = async (req, res) => {
     } = req.body;
 
     const capacityInt = toIntOrNull(capacity);
-    const organizerInt = toIntOrNull(organizer_id);
+    const organizerUuid = toUuidOrInvalid(organizer_id);
 
     if (Number.isNaN(capacityInt) || (capacityInt !== null && capacityInt < 0)) {
       return res.status(400).json({
@@ -289,7 +298,7 @@ const updateEvent = async (req, res) => {
       });
     }
 
-    if (Number.isNaN(organizerInt)) {
+    if (organizerUuid === false) {
       return res.status(400).json({
         success: false,
         message: "Organizer tidak valid"
@@ -318,7 +327,7 @@ const updateEvent = async (req, res) => {
       RETURNING *
       `,
       [
-        organizerInt,
+        organizerUuid,
         emptyToNull(name),
         emptyToNull(description),
         emptyToNull(resolvedPoster),
@@ -388,6 +397,28 @@ const deleteEvent = async (req, res) => {
 const publishEvent = async (req, res) => {
   try {
     const { id } = req.params;
+
+    // Pastikan event yang berasal dari pengajuan kerja sama EO sudah melunasi pembayaran paket
+    const partnerCheck = await pool.query(
+      `
+      SELECT id, submission_code, payment_status
+      FROM partnership_submissions
+      WHERE event_id = $1
+      LIMIT 1
+      `,
+      [id]
+    );
+
+    if (
+      partnerCheck.rows.length > 0 &&
+      partnerCheck.rows[0].payment_status !== "paid"
+    ) {
+      return res.status(400).json({
+        success: false,
+        message:
+          "Event kerja sama belum dapat dipublikasikan sebelum pembayaran paket lunas",
+      });
+    }
 
     const result = await pool.query(
       `

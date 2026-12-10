@@ -1,3 +1,4 @@
+
 const path = require("path");
 const dotenv = require("dotenv");
 dotenv.config({ path: path.join(__dirname, ".env") });
@@ -19,7 +20,6 @@ app.use(express.urlencoded({ extended: true, limit: "50mb" }));
 // Static file serving for uploads
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
-
 // ===============================
 // Routes
 // ===============================
@@ -37,10 +37,11 @@ const orderRoutes = require("./routes/orderRoutes");
 const organizerRoutes = require("./routes/organizerRoutes");
 const packageRoutes = require("./routes/packageRoutes");
 const cooperationRoutes = require("./routes/cooperationRoutes");
+const partnershipRoutes = require("./routes/partnershipRoutes");
 const paymentRoutes = require("./routes/paymentRoutes");
 const staffRoutes = require("./routes/staffRoutes");
 const ticketRoutes = require("./routes/ticketRoutes");
-
+const offlineSaleRoutes = require("./routes/offlineSaleRoutes");
 
 // ===============================
 // API Routes
@@ -80,6 +81,9 @@ app.use("/api/packages", packageRoutes);
 // Cooperation Event Submission & Payment
 app.use("/api/cooperation", cooperationRoutes);
 
+// Partnership EO Submissions
+app.use("/api/partnerships", partnershipRoutes);
+
 // Payment
 app.use("/api/payments", paymentRoutes);
 
@@ -90,11 +94,7 @@ app.use("/api/staff", staffRoutes);
 app.use("/api/tickets", ticketRoutes);
 
 // Offline Sales
-const offlineSaleRoutes = require("./routes/offlineSaleRoutes");
 app.use("/api/offline-sales", offlineSaleRoutes);
-
-
-
 
 // ===============================
 // Home
@@ -106,7 +106,6 @@ app.get("/", (req, res) => {
     message: "Ticketing API Running",
   });
 });
-
 
 // ===============================
 // Test Database
@@ -121,7 +120,6 @@ app.get("/test-db", async (req, res) => {
       message: "Berhasil terhubung ke database",
       data: result.rows,
     });
-
   } catch (error) {
     console.error("Database error:", error);
 
@@ -131,7 +129,6 @@ app.get("/test-db", async (req, res) => {
     });
   }
 });
-
 
 // ===============================
 // 404 Handler
@@ -143,7 +140,6 @@ app.use((req, res) => {
     message: "Endpoint tidak ditemukan",
   });
 });
-
 
 // ===============================
 // Error Handler
@@ -157,6 +153,5 @@ app.use((err, req, res, next) => {
     message: "Internal server error",
   });
 });
-
 
 module.exports = app;

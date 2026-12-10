@@ -59,7 +59,8 @@ const createPackage = async (req, res) => {
       name,
       duration,
       price,
-      description
+      description,
+      includes_banner
     } = req.body;
 
     if (!name || !duration || price === undefined) {
@@ -69,18 +70,24 @@ const createPackage = async (req, res) => {
       });
     }
 
+    const includesBannerBool =
+      includes_banner !== undefined
+        ? Boolean(includes_banner)
+        : /3\s*bulan|6\s*bulan/i.test(`${name} ${duration}`);
+
     const result = await pool.query(
       `
       INSERT INTO cooperation_packages
-      (name, duration, price, description)
-      VALUES ($1, $2, $3, $4)
+      (name, duration, price, description, includes_banner)
+      VALUES ($1, $2, $3, $4, $5)
       RETURNING *
       `,
       [
         name,
         duration,
         price,
-        description || null
+        description || null,
+        includesBannerBool
       ]
     );
 
@@ -107,8 +114,12 @@ const updatePackage = async (req, res) => {
       name,
       duration,
       price,
-      description
+      description,
+      includes_banner
     } = req.body;
+
+    const includesBannerVal =
+      includes_banner !== undefined ? Boolean(includes_banner) : null;
 
     const result = await pool.query(
       `
@@ -117,8 +128,9 @@ const updatePackage = async (req, res) => {
         name = COALESCE($1, name),
         duration = COALESCE($2, duration),
         price = COALESCE($3, price),
-        description = COALESCE($4, description)
-      WHERE id = $5
+        description = COALESCE($4, description),
+        includes_banner = COALESCE($5, includes_banner)
+      WHERE id = $6
       RETURNING *
       `,
       [
@@ -126,6 +138,7 @@ const updatePackage = async (req, res) => {
         duration,
         price,
         description,
+        includesBannerVal,
         id
       ]
     );
